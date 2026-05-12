@@ -1,0 +1,29 @@
+server {
+    listen 80;
+    server_name vision.solarsecure.lab monitor.solarsecure.lab dns.solarsecure.lab;
+    return 301 https://$host$request_uri;
+}
+
+# FRIGATE
+server {
+    listen 443 ssl;
+    server_name vision.solarsecure.lab;
+
+    ssl_certificate /etc/ssl/certs/solarsecure.crt;
+    ssl_certificate_key /etc/ssl/private/solarsecure.key;
+
+    location / {
+
+        auth_basic "Zona Segura";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+
+        proxy_pass http://192.168.10.10:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+    }
+}

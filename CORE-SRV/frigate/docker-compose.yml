@@ -1,0 +1,114 @@
+version: "3.9"
+
+services:
+  # frigate
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:stable
+    restart: unless-stopped
+    shm_size: "256mb"
+    volumes:
+      - ./config:/config
+      - ./storage:/media/frigate
+    ports:
+      - "5000:5000"
+    networks:
+      vigilancia_net:
+        ipv4_address: 172.20.0.2
+
+  # servidor de cámara
+  cam_sim:
+    container_name: cam_sim
+    image: bluenviron/mediamtx:latest
+    restart: unless-stopped
+    ports:
+      - "8554:8554"
+    networks:
+      vigilancia_net:
+        ipv4_address: 172.20.0.3
+
+  # mqtt
+  mqtt:
+    container_name: mqtt
+    image: eclipse-mosquitto:latest
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+    networks:
+      vigilancia_net:
+        ipv4_address: 172.20.0.6
+
+  # influxdb
+  influxdb:
+    image: influxdb:1.8
+    container_name: influxdb
+    restart: always
+    environment:
+      - INFLUXDB_DB=solar_data
+    ports:
+      - "8086:8086"
+    volumes:
+      - ./influxdb_data:/var/lib/influxdb
+    networks:
+      vigilancia_net:
+        ipv4_address: 172.20.0.7
+
+  # script que guarda los datos en la BBDD automáticamente
+  registrador:
+    build: .
+    container_name: solar_escribano
+    restart: always
+    volumes:
+      - .:/app
+    command: python3 /app/mqtt_to_influx.py
+    dns:
+      - 192.168.10.10
+      - 8.8.8.8
+    networks:
+      vigilancia_net:
+        ipv4_address: 172.20.0.10
+    environment:
+      - TZ=Europe/Madrid
+
+  # el sensor solar en tiempo real
+  sensor_solar:
+    build: .
+    container_name: solar_sensor
+    restart: always
+    volumes:
+      - ../energy:/app
+    command: python3 /app/solar_sim.py
+    dns:
+      - 192.168.10.10
+      - 8.8.8.8
+    networks:
+      vigilancia_net:
+        ipv4_address: 172.20.0.12
+    environment:
+      - TZ=Europe/Madrid
+
+  #node exporter
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+
+# red interna
+networks:
+  vigilancia_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

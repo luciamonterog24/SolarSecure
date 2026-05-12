@@ -1,0 +1,25 @@
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ens33: # WAN (Conexión con Windows/Internet)
+      dhcp4: no
+      addresses:
+        - 192.168.1.128/24
+      routes:
+        - to: default
+          via: 192.168.1.1
+      nameservers:
+        addresses: [8.8.8.8, 1.1.1.1]
+    ens34: # MGMT (Administración)
+      addresses:
+        - 192.168.198.2/24
+    ens35: # LAN (Core del sistema)
+      addresses:
+        - 192.168.10.1/24
+    ens39: # IOT (Cámaras/Sensores)
+      addresses:
+        - 192.168.20.1/24
+    ens40: # DMZ (Nginx Proxy)
+      addresses:
+        - 192.168.30.1/24
